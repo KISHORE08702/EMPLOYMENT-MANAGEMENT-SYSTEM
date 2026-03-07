@@ -105,13 +105,24 @@ def register():
     return render_template('register.html', user=user)
 
 
-@app.route('/dashboard')
+@app.route('/dashboard', methods=["GET", "POST"])
 @login_required
 def dashboard():
     user = get_current_user()
     db = get_database()
-    emp_cur = db.execute('select * from emp')
+
+    if request.method == "POST":
+        keyword = request.form['keyword']
+
+        emp_cur = db.execute(
+            "SELECT * FROM emp WHERE empid LIKE ? OR name LIKE ?",
+            ('%' + keyword + '%', '%' + keyword + '%')
+        )
+    else:
+        emp_cur = db.execute("SELECT * FROM emp")
+
     allemp = emp_cur.fetchall()
+
     return render_template('dashboard.html', user=user, allemp=allemp)
 
 
@@ -121,6 +132,10 @@ def addnewemployee():
     user = get_current_user()
 
     if request.method == "POST":
+
+        # NEW FIELD ADDED
+        empid = request.form['empid']
+
         name = request.form['name']
         email = request.form['email']
         phone = request.form['phone']
@@ -134,10 +149,13 @@ def addnewemployee():
             image.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
 
         db = get_database()
+
+        # UPDATED INSERT QUERY
         db.execute(
-            'insert into emp (name, email, phone, address, image, total_projects, total_test_case, total_defects_found, total_defects_pending) values (?,?,?,?,?,0,0,0,0)',
-            [name, email, phone, address, filename]
+            'insert into emp (empid,name,email,phone,address,image,total_projects,total_test_case,total_defects_found,total_defects_pending) values (?,?,?,?,?,?,0,0,0,0)',
+            [empid, name, email, phone, address, filename]
         )
+
         db.commit()
 
         return redirect(url_for('dashboard'))
